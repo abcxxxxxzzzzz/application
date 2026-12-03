@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Admin — 组管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/static/css/admin.css">
+    <script src="/static/js/app.js"></script>
+</head>
+<body class="flex tech-grid-bg">
+    {{template "sidebar" .}}
+    <div class="flex-1 overflow-auto">
+        <header class="h-16 flex items-center justify-between px-6 border-b border-white/5" style="background:rgba(10,14,39,.6);backdrop-filter:blur(10px);">
+            <div><h1 class="text-lg font-semibold">组管理</h1><p class="text-xs text-slate-500">管理域名分组 — 支持批量操作、导出与 Telegram 异常告警绑定</p></div>
+            <div class="flex gap-2">
+                <button onclick="exportData('csv')" class="btn-ghost px-4 py-2 rounded-lg text-sm flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>导出CSV</button>
+                <button onclick="exportData('json')" class="btn-ghost px-4 py-2 rounded-lg text-sm">导出JSON</button>
+                <button onclick="openModal()" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>新建组</button>
+            </div>
+        </header>
+        <main class="p-6 fade-in-up">
+            <div class="flex items-center gap-3 mb-4">
+                <input type="text" id="searchInput" placeholder="搜索组名称..." class="tech-input w-64 text-sm" onkeyup="if(event.key==='Enter')loadGroups(1)">
+                <button onclick="loadGroups(1)" class="btn-ghost px-4 py-2 rounded-lg text-sm">搜索</button>
+                <div class="flex-1"></div>
+                <span id="batchBar" class="flex items-center gap-2" style="display:none;">
+                    <span id="selectedCount" class="text-sm text-cyan-400">已选 0 项</span>
+                    <button onclick="batchUpdate()" class="btn-warn px-3 py-1.5 rounded-lg text-xs">批量修改</button>
+                    <button onclick="batchDelete()" class="btn-danger px-3 py-1.5 rounded-lg text-xs">批量删除</button>
+                </span>
+            </div>
+            <div class="glass-card overflow-x-auto">
+                <table class="tech-table">
+                    <thead><tr>
+                        <th class="w-10"><input type="checkbox" id="selectAll" onchange="toggleAll('row-check','selectAll');updateBatchBar()"></th>
+                        <th data-sort="id" onclick="sorter.toggle('id')">ID <span class="sort-ind">↕</span></th>
+                        <th data-sort="name" onclick="sorter.toggle('name')">名称 <span class="sort-ind">↕</span></th>
+                        <th>描述</th>
+                        <th>域名数</th>
+                        <th data-sort="sort_order" onclick="sorter.toggle('sort_order')">排序 <span class="sort-ind">↕</span></th>
+                        <th data-sort="status" onclick="sorter.toggle('status')">状态 <span class="sort-ind">↕</span></th>
+                        <th data-sort="tg_chat_id" onclick="sorter.toggle('tg_chat_id')">Telegram 绑定 <span class="sort-ind">↕</span></th>
+                        <th>异常通知</th>
+                        <th data-sort="created_at" onclick="sorter.toggle('created_at')">创建时间 <span class="sort-ind">↕</span></th>
+                        <th>操作</th>
+                    </tr></thead>
+                    <tbody id="tableBody"><tr><td colspan="11" class="text-center text-slate-500 py-8">加载中...</td></tr></tbody>
+                </table>
+            </div>
+            <div id="pagination" class="flex justify-end mt-4"></div>
+            <p class="hint mt-3">Bot Token 明文只保存在服务端数据库，列表 / 编辑 / 导出接口均只返回脱敏值；编辑时 Token 留空表示保持原值，需要清空请勾选「清除已保存的 Token」。检测任务发现 <span class="text-red-400">异常 / 检测出错</span> 时，会按目标所属组的绑定推送企业化告警，相同目标在 <code class="text-cyan-400">TG_ALERT_COOLDOWN_MIN</code>（默认 10 分钟）内不重复推送。</p>
+        </main>
+    </div>
+
+    <!-- Modal: 新建 / 编辑 -->
+    <div id="modal" class="modal-overlay" style="display:none;">
+        <div class="modal-content modal-wide p-6 fade-in-up">
+            <h2 id="modalTitle" class="text-lg font-semibold mb-4 text-cyan-400">新建组</h2>
+            <form id="groupForm" class="space-y-4">
+                <input type="hidden" id="editId">
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="block text-sm text-slate-400 mb-1">名称 *</label><input type="text" id="f_name" required class="tech-input w-full"></div>
+                    <div><label class="block text-sm text-slate-400 mb-1">描述</label><input type="text" id="f_desc" class="tech-input w-full" placeholder="业务说明"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="block text-sm text-slate-400 mb-1">状态</label><select id="f_status" class="tech-input w-full"><option value="1">启用</option><option value="0">禁用</option></select></div>
+                    <div><label class="block text-sm text-slate-400 mb-1">排序权重</label><input type="number" id="f_sort" value="0" class="tech-input w-full"></div>
+                </div>
+                <div class="pt-2 border-t border-white/5">
+                    <div class="text-sm text-cyan-400 mb-2">Telegram 异常告警绑定</div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div><label class="block text-sm text-slate-400 mb-1">Chat ID</label><input type="text" id="f_tg_chat" placeholder="-1001234567890" class="tech-input w-full font-mono text-sm"></div>
+                        <div><label class="block text-sm text-slate-400 mb-1">Bot Token</label><input type="password" id="f_tg_token" autocomplete="new-password" placeholder="新建填写；编辑留空保持原值" class="tech-input w-full font-mono text-sm"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 mt-4 items-end">
+                        <div><label class="block text-sm text-slate-400 mb-1">该组异常通知</label><select id="f_tg_notify" class="tech-input w-full"><option value="1">启用</option><option value="0">关闭</option></select></div>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <label class="check-item" style="width:fit-content;"><input type="checkbox" id="f_tg_clear"> 清除已保存的 Token</label>
+                            <button type="button" onclick="testTG()" class="btn-ghost px-3 py-2 rounded-lg text-sm">发送测试消息</button>
+                        </div>
+                    </div>
+                    <div id="tgHint" class="hint mt-2">保存配置后点击「发送测试消息」可验证 Chat ID / Token / 网络连通性。</div>
+                </div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button type="button" onclick="closeModal()" class="btn-ghost px-4 py-2 rounded-lg text-sm">取消</button>
+                    <button type="submit" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: 批量修改 -->
+    <div id="batchModal" class="modal-overlay" style="display:none;">
+        <div class="modal-content p-6 fade-in-up">
+            <h2 class="text-lg font-semibold mb-4 text-cyan-400">批量修改</h2>
+            <div class="space-y-4">
+                <div><label class="block text-sm text-slate-400 mb-1">状态</label><select id="b_status" class="tech-input w-full"><option value="">不修改</option><option value="1">启用</option><option value="0">禁用</option></select></div>
+                <div><label class="block text-sm text-slate-400 mb-1">排序权重</label><input type="number" id="b_sort" placeholder="不修改" class="tech-input w-full"></div>
+                <div><label class="block text-sm text-slate-400 mb-1">Telegram Chat ID（留空不修改）</label><input type="text" id="b_tg_chat" placeholder="不修改" class="tech-input w-full font-mono text-sm"></div>
+                <div><label class="block text-sm text-slate-400 mb-1">该组异常通知</label><select id="b_tg_notify" class="tech-input w-full"><option value="">不修改</option><option value="1">启用</option><option value="0">关闭</option></select></div>
+                <div class="hint">出于安全考虑，Bot Token 不支持批量修改，请到单个组的编辑框中操作。</div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button onclick="closeBatchModal()" class="btn-ghost px-4 py-2 rounded-lg text-sm">取消</button>
+                    <button onclick="doBatchUpdate()" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">确认修改</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentPage = 1;
+        let pageSize = 10;
+        let currentList = [];
+        const sorter = makeSorter('id', 'desc', p => loadGroups(p));
+        function changePageSize(v) { pageSize = parseInt(v, 10) || 10; loadGroups(1); }
+
+        function esc(s) {
+            return String(s === null || s === undefined ? '' : s)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        async function loadGroups(page) {
+            currentPage = page || 1;
+            const kw = document.getElementById('searchInput').value;
+            const data = await api('/api/groups?page=' + currentPage + '&page_size=' + pageSize + '&keyword=' + encodeURIComponent(kw) + '&' + sorter.query());
+            if (!data || data.code !== 0) return;
+            const tbody = document.getElementById('tableBody');
+            const list = data.data.list || [];
+            currentList = list;
+            if (!list.length) {
+                tbody.innerHTML = '<tr><td colspan="11" class="text-center text-slate-500 py-8">暂无数据</td></tr>';
+            } else {
+                tbody.innerHTML = list.map(g => {
+                    const tg = g.tg_chat_id
+                        ? '<div class="tg-cell"><span class="text-cyan-400">' + esc(g.tg_chat_id) + '</span>' +
+                          (g.tg_token_mask ? '<div class="tg-mask">' + esc(g.tg_token_mask) + '</div>' : '<div class="tg-mask">Token 未配置</div>') + '</div>'
+                        : '<span class="tg-none">未绑定</span>';
+                    const notify = g.tg_notify_enabled === 1
+                        ? '<span class="badge badge-success">启用</span>'
+                        : '<span class="badge badge-danger">关闭</span>';
+                    return '<tr>' +
+                        '<td><input type="checkbox" class="row-check" value="' + g.id + '" onchange="updateBatchBar()"></td>' +
+                        '<td class="text-slate-500">' + g.id + '</td>' +
+                        '<td class="font-medium text-white">' + esc(g.name) + '</td>' +
+                        '<td class="text-slate-400 text-xs">' + esc(g.description || '-') + '</td>' +
+                        '<td><span class="badge badge-info">' + (g.domains ? g.domains.length : 0) + '</span></td>' +
+                        '<td class="text-slate-500">' + g.sort_order + '</td>' +
+                        '<td>' + (g.status === 1
+                            ? '<span class="badge badge-success"><span class="status-dot status-active"></span>启用</span>'
+                            : '<span class="badge badge-danger"><span class="status-dot status-inactive"></span>禁用</span>') + '</td>' +
+                        '<td>' + tg + '</td>' +
+                        '<td>' + notify + '</td>' +
+                        '<td class="text-slate-500 text-xs">' + fmtTime(g.created_at) + '</td>' +
+                        '<td><div class="flex gap-2">' +
+                            '<button onclick="editGroup(' + g.id + ')" class="btn-ghost px-3 py-1 rounded text-xs">编辑</button>' +
+                            '<button onclick="deleteGroup(' + g.id + ')" class="btn-danger px-3 py-1 rounded text-xs">删除</button>' +
+                        '</div></td></tr>';
+                }).join('');
+            }
+            renderPagination(document.getElementById('pagination'), data.data.total, currentPage, pageSize, 'loadGroups', 'changePageSize');
+        }
+
+        function openModal() {
+            document.getElementById('modalTitle').textContent = '新建组';
+            document.getElementById('editId').value = '';
+            document.getElementById('groupForm').reset();
+            document.getElementById('f_status').value = '1';
+            document.getElementById('f_sort').value = '0';
+            document.getElementById('f_tg_notify').value = '1';
+            document.getElementById('f_tg_token').placeholder = '新建填写；编辑留空保持原值';
+            document.getElementById('tgHint').textContent = '保存配置后点击「发送测试消息」可验证 Chat ID / Token / 网络连通性。';
+            document.getElementById('modal').style.display = 'flex';
+        }
+        function closeModal() { document.getElementById('modal').style.display = 'none'; }
+
+        function editGroup(id) {
+            const g = currentList.find(x => x.id === id);
+            if (!g) return;
+            document.getElementById('modalTitle').textContent = '编辑组';
+            document.getElementById('editId').value = g.id;
+            document.getElementById('f_name').value = g.name;
+            document.getElementById('f_desc').value = g.description || '';
+            document.getElementById('f_status').value = String(g.status);
+            document.getElementById('f_sort').value = g.sort_order;
+            document.getElementById('f_tg_chat').value = g.tg_chat_id || '';
+            document.getElementById('f_tg_token').value = '';
+            document.getElementById('f_tg_clear').checked = false;
+            document.getElementById('f_tg_notify').value = String(g.tg_notify_enabled === 0 ? 0 : 1);
+            const hasToken = !!g.tg_token_mask;
+            document.getElementById('f_tg_token').placeholder = hasToken ? '已配置（' + g.tg_token_mask + '），留空保持原值' : '未配置 Token，可在此填写';
+            document.getElementById('tgHint').textContent = hasToken
+                ? 'Token 明文不下发到前端；留空即保持原值。修改 Chat ID 或 Token 后请先保存，再点「发送测试消息」。'
+                : '填写 Bot Token 并保存后，点击「发送测试消息」验证通道。';
+            document.getElementById('modal').style.display = 'flex';
+        }
+
+        document.getElementById('groupForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('editId').value;
+            const payload = {
+                name: document.getElementById('f_name').value,
+                description: document.getElementById('f_desc').value,
+                status: parseInt(document.getElementById('f_status').value),
+                sort_order: parseInt(document.getElementById('f_sort').value) || 0,
+                tg_chat_id: document.getElementById('f_tg_chat').value.trim(),
+                tg_token: document.getElementById('f_tg_token').value.trim(),
+                tg_notify_enabled: parseInt(document.getElementById('f_tg_notify').value),
+                tg_clear_token: document.getElementById('f_tg_clear').checked
+            };
+            const url = id ? '/api/groups/' + id : '/api/groups';
+            const data = await api(url, { method: id ? 'PUT' : 'POST', body: payload });
+            if (data && data.code === 0) {
+                showToast(id ? '更新成功' : '创建成功', 'success');
+                closeModal(); loadGroups(currentPage);
+            } else showToast(data && data.msg ? data.msg : '操作失败', 'error');
+        });
+
+        // 测试消息读取的是数据库中已保存的配置，故需先保存
+        async function testTG() {
+            const id = document.getElementById('editId').value;
+            if (!id) { showToast('请先保存组配置，再发送测试消息', 'info'); return; }
+            const saved = currentList.find(x => x.id === Number(id));
+            const savedChat = saved ? (saved.tg_chat_id || '') : '';
+            const dirty = !saved ||
+                document.getElementById('f_tg_token').value.trim() !== '' ||
+                document.getElementById('f_tg_chat').value.trim() !== savedChat ||
+                document.getElementById('f_tg_clear').checked;
+            if (dirty) { showToast('配置有改动，请先点「保存」再测试', 'info'); return; }
+            const d = await api('/api/groups/' + id + '/tg-test', { method: 'POST' });
+            if (d && d.code === 0) showToast('测试消息已发送，请在 Telegram 中确认', 'success');
+            else showToast(d && d.msg ? d.msg : '发送失败', 'error');
+        }
+
+        async function deleteGroup(id) {
+            if (!(await confirmDialog('确定删除？'))) return;
+            const d = await api('/api/groups/' + id, { method: 'DELETE' });
+            if (d && d.code === 0) { showToast('删除成功', 'success'); loadGroups(currentPage); }
+            else showToast(d && d.msg ? d.msg : '失败', 'error');
+        }
+
+        function updateBatchBar() {
+            const ids = getSelectedIds('row-check');
+            const bar = document.getElementById('batchBar');
+            bar.style.display = ids.length ? 'flex' : 'none';
+            document.getElementById('selectedCount').textContent = '已选 ' + ids.length + ' 项';
+        }
+        async function batchDelete() {
+            const ids = getSelectedIds('row-check');
+            if (!ids.length) { showToast('请先选择', 'info'); return; }
+            if (!(await confirmDialog('确定批量删除 ' + ids.length + ' 项？'))) return;
+            api('/api/groups/batch', { method: 'DELETE', body: { ids: ids } }).then(d => {
+                if (d && d.code === 0) {
+                    showToast('批量删除成功', 'success'); loadGroups(currentPage);
+                    document.getElementById('selectAll').checked = false; updateBatchBar();
+                } else showToast(d && d.msg ? d.msg : '失败', 'error');
+            });
+        }
+        function batchUpdate() {
+            const ids = getSelectedIds('row-check');
+            if (!ids.length) { showToast('请先选择', 'info'); return; }
+            document.getElementById('b_status').value = '';
+            document.getElementById('b_sort').value = '';
+            document.getElementById('b_tg_chat').value = '';
+            document.getElementById('b_tg_notify').value = '';
+            document.getElementById('batchModal').style.display = 'flex';
+        }
+        function closeBatchModal() { document.getElementById('batchModal').style.display = 'none'; }
+        function doBatchUpdate() {
+            const ids = getSelectedIds('row-check');
+            const fields = {};
+            const st = document.getElementById('b_status').value;
+            const so = document.getElementById('b_sort').value;
+            const chat = document.getElementById('b_tg_chat').value.trim();
+            const notify = document.getElementById('b_tg_notify').value;
+            if (st !== '') fields.status = parseInt(st);
+            if (so !== '') fields.sort_order = parseInt(so);
+            if (chat !== '') fields.tg_chat_id = chat;
+            if (notify !== '') fields.tg_notify_enabled = parseInt(notify);
+            if (!Object.keys(fields).length) { showToast('请至少修改一个字段', 'info'); return; }
+            api('/api/groups/batch', { method: 'PUT', body: { ids: ids, fields: fields } }).then(d => {
+                if (d && d.code === 0) {
+                    showToast('批量修改成功', 'success'); closeBatchModal(); loadGroups(currentPage);
+                    document.getElementById('selectAll').checked = false; updateBatchBar();
+                } else showToast(d && d.msg ? d.msg : '失败', 'error');
+            });
+        }
+        function exportData(format) { window.location.href = '/api/groups/export?format=' + format; }
+        loadGroups(1);
+    </script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Admin — 请求日志</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/static/css/admin.css">
+    <script src="/static/js/app.js"></script>
+</head>
+<body class="flex tech-grid-bg">
+    {{template "sidebar" .}}
+    <div class="flex-1 overflow-auto">
+        <header class="h-16 flex items-center justify-between px-6 border-b border-white/5" style="background:rgba(10,14,39,.6);backdrop-filter:blur(10px);">
+            <div><h1 class="text-lg font-semibold">请求日志</h1><p class="text-xs text-slate-500">所有接口请求自动记录</p></div>
+            <div class="flex gap-2">
+                <button onclick="loadStats()" class="btn-ghost px-4 py-2 rounded-lg text-sm flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>统计</button>
+                <button onclick="clearLogs()" class="btn-danger px-4 py-2 rounded-lg text-sm">清空日志</button>
+            </div>
+        </header>
+        <main class="p-6 fade-in-up">
+            <div id="statsContainer" class="grid grid-cols-4 gap-4 mb-6" style="display:none;">
+                <div class="glass-card p-4"><div class="text-xs text-slate-400 mb-1">总请求数</div><div class="text-2xl font-bold text-cyan-400" id="statTotal">-</div></div>
+                <div class="glass-card p-4"><div class="text-xs text-slate-400 mb-1">平均响应</div><div class="text-2xl font-bold text-green-400" id="statAvg">-<span class="text-sm">ms</span></div></div>
+                <div class="glass-card p-4"><div class="text-xs text-slate-400 mb-1">最大响应</div><div class="text-2xl font-bold text-orange-400" id="statMax">-<span class="text-sm">ms</span></div></div>
+                <div class="glass-card p-4"><div class="text-xs text-slate-400 mb-1">方法分布</div><div id="statMethods" class="text-sm mt-1"></div></div>
+            </div>
+            <div class="flex items-center gap-3 mb-4">
+                <input type="text" id="searchInput" placeholder="搜索路径..." class="tech-input w-64 text-sm" onkeyup="if(event.key==='Enter')loadLogs(1)">
+                <select id="filterMethod" class="tech-input text-sm" onchange="loadLogs(1)">
+                    <option value="">全部方法</option><option value="GET">GET</option><option value="POST">POST</option><option value="PUT">PUT</option><option value="DELETE">DELETE</option>
+                </select>
+                <button onclick="loadLogs(1)" class="btn-ghost px-4 py-2 rounded-lg text-sm">搜索</button>
+            </div>
+            <div class="glass-card overflow-hidden">
+                <table class="tech-table">
+                    <thead><tr>
+                        <th data-sort="id" onclick="sorter.toggle('id')">ID <span class="sort-ind">↕</span></th>
+                        <th data-sort="method" onclick="sorter.toggle('method')">方法 <span class="sort-ind">↕</span></th>
+                        <th data-sort="path" onclick="sorter.toggle('path')">路径 <span class="sort-ind">↕</span></th>
+                        <th data-sort="status_code" onclick="sorter.toggle('status_code')">状态码 <span class="sort-ind">↕</span></th>
+                        <th data-sort="ip" onclick="sorter.toggle('ip')">IP <span class="sort-ind">↕</span></th>
+                        <th data-sort="duration" onclick="sorter.toggle('duration')">耗时 <span class="sort-ind">↕</span></th>
+                        <th>参数</th>
+                        <th data-sort="created_at" onclick="sorter.toggle('created_at')">时间 <span class="sort-ind">↕</span></th>
+                    </tr></thead>
+                    <tbody id="tableBody"><tr><td colspan="8" class="text-center text-slate-500 py-8">加载中...</td></tr></tbody>
+                </table>
+            </div>
+            <div id="pagination" class="flex justify-end mt-4"></div>
+        </main>
+    </div>
+    <script>
+        let currentPage = 1; let pageSize = 20;
+        const sorter = makeSorter('id', 'desc', p => loadLogs(p));
+        function changePageSize(v) { pageSize = parseInt(v, 10) || 10; loadLogs(1); }
+        const methodColors = { GET:'badge-info', POST:'badge-success', PUT:'badge-warn', DELETE:'badge-danger' };
+        const statusColors = { 200:'text-green-400', 301:'text-blue-400', 302:'text-blue-400', 400:'text-orange-400', 401:'text-orange-400', 404:'text-orange-400', 500:'text-red-400' };
+        async function loadLogs(page) {
+            currentPage = page || 1;
+            const kw = document.getElementById('searchInput').value;
+            const m = document.getElementById('filterMethod').value;
+            const data = await api(`/api/logs?page=${currentPage}&page_size=${pageSize}&keyword=${encodeURIComponent(kw)}&method=${m}&${sorter.query()}`);
+            if (!data || data.code !== 0) return;
+            const tbody = document.getElementById('tableBody');
+            const list = data.data.list || [];
+            if (!list.length) { tbody.innerHTML = '<tr><td colspan="8" class="text-center text-slate-500 py-8">暂无日志</td></tr>'; }
+            else {
+                tbody.innerHTML = list.map(l => {
+                    const sc = statusColors[l.status_code] || 'text-slate-400';
+                    const mc = methodColors[l.method] || 'badge-info';
+                    let params = l.params || ''; if (params.length > 80) params = params.substring(0,80)+'...';
+                    return `<tr><td class="text-slate-500 text-xs">${l.id}</td><td><span class="badge ${mc}">${l.method}</span></td><td class="font-mono text-xs text-slate-300 max-w-xs truncate" title="${l.path}">${l.path}</td><td><span class="${sc} font-bold">${l.status_code}</span></td><td class="text-slate-500 text-xs">${l.ip}</td><td class="text-xs"><span class="${l.duration>500?'text-orange-400':l.duration>200?'text-yellow-400':'text-green-400'}">${l.duration}ms</span></td><td class="font-mono text-xs text-slate-500 max-w-xs truncate" title="${(l.params||'').replace(/"/g,'&quot;')}">${params||'-'}</td><td class="text-slate-500 text-xs">${fmtTime(l.created_at)}</td></tr>`;
+                }).join('');
+            }
+            renderPagination(document.getElementById('pagination'), data.data.total, currentPage, pageSize, 'loadLogs', 'changePageSize');
+        }
+        async function loadStats() {
+            const data = await api('/api/logs/stats');
+            if (!data || data.code !== 0) return;
+            document.getElementById('statsContainer').style.display = 'grid';
+            const avg = data.data.avg;
+            document.getElementById('statTotal').textContent = avg.total||0;
+            document.getElementById('statAvg').innerHTML = `${Math.round(avg.avg_duration||0)}<span class="text-sm">ms</span>`;
+            document.getElementById('statMax').innerHTML = `${avg.max_duration||0}<span class="text-sm">ms</span>`;
+            const methods = data.data.method_stats||[];
+            document.getElementById('statMethods').innerHTML = methods.map(m => `<span class="badge ${methodColors[m.method]||'badge-info'} mr-1">${m.method}: ${m.count}</span>`).join('');
+            showToast('统计已加载','info');
+        }
+        async function clearLogs() { if(!(await confirmDialog('确定清空所有日志？此操作不可恢复！', { title: '清空请求日志', okText: '清空' })))return; const d=await api('/api/logs',{method:'DELETE'}); if(d&&d.code===0){showToast('日志已清空','success');loadLogs(1);}else showToast(d?.msg||'失败','error'); }
+        loadLogs(1);
+    </script>
+</body>
+</html>

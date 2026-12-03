@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Admin — Redis 管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/static/css/admin.css">
+    <script src="/static/js/app.js"></script>
+</head>
+<body class="flex tech-grid-bg">
+    {{template "sidebar" .}}
+    <div class="flex-1 overflow-auto">
+        <header class="h-16 flex items-center justify-between px-6 border-b border-white/5" style="background:rgba(10,14,39,.6);backdrop-filter:blur(10px);">
+            <div><h1 class="text-lg font-semibold">Redis 管理</h1><p class="text-xs text-slate-500">Redis KV CRUD + 批量操作</p></div>
+            <div class="flex gap-2">
+                <button onclick="loadInfo()" class="btn-ghost px-4 py-2 rounded-lg text-sm">服务信息</button>
+                <button onclick="openSetModal()" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>新建 Key</button>
+            </div>
+        </header>
+        <main class="p-6 fade-in-up space-y-6">
+            <!-- Info Cards -->
+            <div id="infoCards" class="grid grid-cols-3 gap-4" style="display:none;">
+                <div class="glass-card p-4"><div class="text-xs text-slate-400 mb-1">Key 总数</div><div class="text-2xl font-bold text-cyan-400" id="keyCount">-</div></div>
+                <div class="glass-card p-4"><div class="text-xs text-slate-400 mb-1">Redis 版本</div><div class="text-sm text-green-400 mt-1" id="redisVer">-</div></div>
+                <div class="glass-card p-4"><div class="text-xs text-slate-400 mb-1">内存使用</div><div class="text-sm text-orange-400 mt-1" id="redisMem">-</div></div>
+            </div>
+
+            <!-- Search & Key List -->
+            <div class="glass-card p-5">
+                <h2 class="text-sm font-semibold text-cyan-400 flex items-center gap-2 mb-4">
+                    <span class="w-1 h-4 bg-cyan-400 rounded-full"></span>Key 浏览
+                </h2>
+                <div class="flex items-center gap-3 mb-4">
+                    <input type="text" id="keyPattern" placeholder="key 模式 (如 user:* 或 *)" class="tech-input w-64 text-sm font-mono" value="*" onkeyup="if(event.key==='Enter')loadKeys()">
+                    <button onclick="loadKeys()" class="btn-ghost px-4 py-2 rounded-lg text-sm">扫描</button>
+                    <span id="keyCountLabel" class="text-sm text-slate-400"></span>
+                </div>
+                <div id="keyList" class="space-y-1 max-h-64 overflow-y-auto">
+                    <div class="text-sm text-slate-500 text-center py-4">输入模式并扫描</div>
+                </div>
+            </div>
+
+            <!-- Value Viewer -->
+            <div id="valueViewer" class="glass-card p-5" style="display:none;">
+                <h2 class="text-sm font-semibold text-cyan-400 flex items-center gap-2 mb-4">
+                    <span class="w-1 h-4 bg-cyan-400 rounded-full"></span>Key 详情
+                </h2>
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <div><label class="block text-sm text-slate-400 mb-1">Key</label><div id="vKey" class="tech-input w-full font-mono text-sm"></div></div>
+                    <div><label class="block text-sm text-slate-400 mb-1">类型</label><div id="vType" class="tech-input w-full text-sm"></div></div>
+                    <div><label class="block text-sm text-slate-400 mb-1">TTL(秒)</label><div id="vTTL" class="tech-input w-full text-sm"></div></div>
+                    <div><label class="block text-sm text-slate-400 mb-1">存在</label><div id="vExists" class="tech-input w-full text-sm"></div></div>
+                </div>
+                <div><label class="block text-sm text-slate-400 mb-1">Value</label><textarea id="vValue" rows="5" class="tech-input w-full font-mono text-sm" readonly></textarea></div>
+                <div class="flex gap-2 mt-4">
+                    <button onclick="openEditModal()" class="btn-warn px-4 py-2 rounded-lg text-sm">编辑</button>
+                    <button onclick="deleteCurrentKey()" class="btn-danger px-4 py-2 rounded-lg text-sm">删除</button>
+                    <button onclick="setExpire()" class="btn-ghost px-4 py-2 rounded-lg text-sm">设置过期</button>
+                </div>
+            </div>
+
+            <!-- Batch Operations -->
+            <div class="glass-card p-5">
+                <h2 class="text-sm font-semibold text-cyan-400 flex items-center gap-2 mb-4">
+                    <span class="w-1 h-4 bg-cyan-400 rounded-full"></span>批量操作
+                </h2>
+                <div class="flex gap-2 mb-4">
+                    <button onclick="openBatchSetModal()" class="btn-ghost px-4 py-2 rounded-lg text-sm">批量设置 (MSET)</button>
+                    <button onclick="openBatchDelModal()" class="btn-danger px-4 py-2 rounded-lg text-sm">批量删除</button>
+                    <button onclick="openBatchGetModal()" class="btn-ghost px-4 py-2 rounded-lg text-sm">批量获取 (MGET)</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Set Key Modal -->
+    <div id="setModal" class="modal-overlay" style="display:none;">
+        <div class="modal-content p-6 fade-in-up">
+            <h2 id="setTitle" class="text-lg font-semibold mb-4 text-cyan-400">新建 Key</h2>
+            <div class="space-y-4">
+                <div><label class="block text-sm text-slate-400 mb-1">Key *</label><input type="text" id="sKey" class="tech-input w-full font-mono" {{if eq .activePage "redis"}}{{end}}></div>
+                <div><label class="block text-sm text-slate-400 mb-1">Value *</label><textarea id="sValue" rows="4" class="tech-input w-full font-mono"></textarea></div>
+                <div><label class="block text-sm text-slate-400 mb-1">TTL(秒, 0=永不过期)</label><input type="number" id="sTTL" value="0" class="tech-input w-full"></div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button onclick="closeModal('setModal')" class="btn-ghost px-4 py-2 rounded-lg text-sm">取消</button>
+                    <button onclick="doSet()" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Batch Set Modal -->
+    <div id="batchSetModal" class="modal-overlay" style="display:none;">
+        <div class="modal-content p-6 fade-in-up">
+            <h2 class="text-lg font-semibold mb-4 text-cyan-400">批量设置 (MSET)</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm text-slate-400 mb-1">键值对 (JSON 格式)</label>
+                    <textarea id="batchPairs" rows="8" class="tech-input w-full font-mono text-sm" placeholder='{"key1":"value1","key2":"value2"}'></textarea>
+                </div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button onclick="closeModal('batchSetModal')" class="btn-ghost px-4 py-2 rounded-lg text-sm">取消</button>
+                    <button onclick="doBatchSet()" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">批量设置</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Batch Delete Modal -->
+    <div id="batchDelModal" class="modal-overlay" style="display:none;">
+        <div class="modal-content p-6 fade-in-up">
+            <h2 class="text-lg font-semibold mb-4 text-cyan-400">批量删除</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm text-slate-400 mb-1">Keys (每行一个)</label>
+                    <textarea id="batchDelKeys" rows="8" class="tech-input w-full font-mono text-sm" placeholder="key1&#10;key2&#10;key3"></textarea>
+                </div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button onclick="closeModal('batchDelModal')" class="btn-ghost px-4 py-2 rounded-lg text-sm">取消</button>
+                    <button onclick="doBatchDel()" class="btn-danger px-4 py-2 rounded-lg text-sm font-medium">确认删除</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Batch Get Modal -->
+    <div id="batchGetModal" class="modal-overlay" style="display:none;">
+        <div class="modal-content p-6 fade-in-up" style="max-width:600px;">
+            <h2 class="text-lg font-semibold mb-4 text-cyan-400">批量获取 (MGET)</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm text-slate-400 mb-1">Keys (每行一个)</label>
+                    <textarea id="batchGetKeys" rows="6" class="tech-input w-full font-mono text-sm" placeholder="key1&#10;key2"></textarea>
+                </div>
+                <div id="mgetResult" class="text-sm text-slate-300 max-h-48 overflow-y-auto"></div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button onclick="closeModal('batchGetModal')" class="btn-ghost px-4 py-2 rounded-lg text-sm">取消</button>
+                    <button onclick="doBatchGet()" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">批量获取</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Expire Modal -->
+    <div id="expireModal" class="modal-overlay" style="display:none;">
+        <div class="modal-content p-6 fade-in-up">
+            <h2 class="text-lg font-semibold mb-4 text-cyan-400">设置过期时间</h2>
+            <div class="space-y-4">
+                <div><label class="block text-sm text-slate-400 mb-1">过期秒数</label><input type="number" id="expireSeconds" class="tech-input w-full" placeholder="60"></div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button onclick="closeModal('expireModal')" class="btn-ghost px-4 py-2 rounded-lg text-sm">取消</button>
+                    <button onclick="doExpire()" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">确认</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentKey = '';
+        async function loadInfo() {
+            const data = await api('/api/redis/info');
+            if (!data || data.code !== 0) return;
+            document.getElementById('infoCards').style.display = 'grid';
+            document.getElementById('keyCount').textContent = data.data.key_count;
+            const info = data.data.info || '';
+            const verMatch = info.match(/redis_version:([^\r\n]+)/);
+            const memMatch = info.match(/used_memory_human:([^\r\n]+)/);
+            document.getElementById('redisVer').textContent = verMatch ? verMatch[1].trim() : '-';
+            document.getElementById('redisMem').textContent = memMatch ? memMatch[1].trim() : '-';
+            showToast('信息已加载','info');
+        }
+        async function loadKeys() {
+            const pattern = document.getElementById('keyPattern').value || '*';
+            const data = await api(`/api/redis/keys?pattern=${encodeURIComponent(pattern)}`);
+            if (!data || data.code !== 0) return;
+            const keys = data.data.keys || [];
+            document.getElementById('keyCountLabel').textContent = `共 ${keys.length} 个 key`;
+            const el = document.getElementById('keyList');
+            if (!keys.length) { el.innerHTML = '<div class="text-sm text-slate-500 text-center py-4">无匹配 key</div>'; return; }
+            el.innerHTML = keys.map(k => `<div class="flex items-center justify-between p-2 rounded-lg bg-white/3 border border-white/5 hover:border-cyan-500/30 transition cursor-pointer" onclick="getKey('${k.replace(/'/g,"\\'")}')">
+                <span class="font-mono text-sm text-slate-300 truncate">${k}</span>
+                <svg class="w-4 h-4 text-slate-500 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg></div>`).join('');
+        }
+        async function getKey(key) {
+            currentKey = key;
+            const data = await api(`/api/redis/${encodeURIComponent(key)}`);
+            if (!data || data.code !== 0) return;
+            const d = data.data;
+            document.getElementById('valueViewer').style.display = 'block';
+            document.getElementById('vKey').textContent = d.key;
+            document.getElementById('vType').textContent = d.type;
+            document.getElementById('vTTL').textContent = d.ttl >= 0 ? d.ttl + 's' : '永不过期';
+            document.getElementById('vExists').textContent = d.exists ? '是' : '否';
+            document.getElementById('vValue').value = d.value;
+        }
+        function openSetModal() { document.getElementById('setTitle').textContent = '新建 Key'; document.getElementById('sKey').value = ''; document.getElementById('sKey').readOnly = false; document.getElementById('sValue').value = ''; document.getElementById('sTTL').value = '0'; document.getElementById('setModal').style.display = 'flex'; }
+        function openEditModal() { document.getElementById('setTitle').textContent = '编辑 Key'; document.getElementById('sKey').value = currentKey; document.getElementById('sKey').readOnly = true; document.getElementById('sValue').value = document.getElementById('vValue').value; document.getElementById('sTTL').value = '0'; document.getElementById('setModal').style.display = 'flex'; }
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+        async function doSet() {
+            const key = document.getElementById('sKey').value; const value = document.getElementById('sValue').value; const ttl = parseInt(document.getElementById('sTTL').value)||0;
+            if (!key || !value) { showToast('Key和Value不能为空','error'); return; }
+            const data = await api('/api/redis', { method: 'POST', body: { key, value, ttl } });
+            if (data && data.code === 0) { showToast('设置成功','success'); closeModal('setModal'); if (currentKey === key) getKey(key); }
+            else showToast(data?.msg||'失败','error');
+        }
+        async function deleteCurrentKey() { if(!currentKey) return; if(!(await confirmDialog(`确定删除 key: ${currentKey}？`))) return; const d=await api(`/api/redis/${encodeURIComponent(currentKey)}`,{method:'DELETE'}); if(d&&d.code===0){showToast('删除成功','success');document.getElementById('valueViewer').style.display='none';loadKeys();}else showToast(d?.msg||'失败','error'); }
+        function setExpire() { document.getElementById('expireModal').style.display = 'flex'; }
+        async function doExpire() { const s = parseInt(document.getElementById('expireSeconds').value)||0; if(s<=0){showToast('请输入有效秒数','error');return;} const d=await api(`/api/redis/${encodeURIComponent(currentKey)}/expire?seconds=${s}`,{method:'POST'}); if(d&&d.code===0){showToast('已设置过期','success');closeModal('expireModal');getKey(currentKey);}else showToast(d?.msg||'失败','error'); }
+        function openBatchSetModal() { document.getElementById('batchSetModal').style.display = 'flex'; }
+        async function doBatchSet() { const raw = document.getElementById('batchPairs').value; try { const pairs = JSON.parse(raw); const d = await api('/api/redis/batch', { method: 'POST', body: { pairs } }); if (d && d.code === 0) { showToast('批量设置成功','success'); closeModal('batchSetModal'); loadKeys(); } else showToast(d?.msg||'失败','error'); } catch(e) { showToast('JSON格式错误','error'); } }
+        function openBatchDelModal() { document.getElementById('batchDelModal').style.display = 'flex'; }
+        async function doBatchDel() { const raw = document.getElementById('batchDelKeys').value; const keys = raw.split('\n').map(k=>k.trim()).filter(k=>k); if(!keys.length){showToast('请输入key','error');return;} const d=await api('/api/redis/batch',{method:'DELETE',body:{keys}}); if(d&&d.code===0){showToast(`已删除 ${d.data.deleted} 个key`,'success');closeModal('batchDelModal');loadKeys();}else showToast(d?.msg||'失败','error'); }
+        function openBatchGetModal() { document.getElementById('batchGetModal').style.display = 'flex'; document.getElementById('mgetResult').innerHTML = ''; }
+        async function doBatchGet() { const raw = document.getElementById('batchGetKeys').value; const keys = raw.split('\n').map(k=>k.trim()).filter(k=>k); if(!keys.length){showToast('请输入key','error');return;} const d=await api('/api/redis/mget',{method:'POST',body:{keys}}); if(d&&d.code===0){const result=d.data;let h='';for(const[k,v]of Object.entries(result)){h+=`<div class="p-2 rounded bg-white/3 mb-1"><span class="text-cyan-400 font-mono">${k}</span>: <span class="text-slate-300 font-mono">${v||'(nil)'}</span></div>`;}document.getElementById('mgetResult').innerHTML=h;}else showToast(d?.msg||'失败','error'); }
+    </script>
+</body>
+</html>

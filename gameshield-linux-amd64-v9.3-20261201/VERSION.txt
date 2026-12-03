@@ -1,0 +1,5 @@
+GameShield v9.3
+Build date: 2026-12-01 02:18:10    
+Platform: linux/amd64 (static, CGO disabled)
+Contents: console (主控+调度+控制台), edge-gateway (节点), goshield-demo, shield-sidecar, geoip-check (本地IP库自检)
+Docs: DEPLOY.md (完整部署与验证手册), README.md

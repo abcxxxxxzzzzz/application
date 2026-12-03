@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Admin — 定时任务</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/static/css/admin.css">
+    <script src="/static/js/app.js"></script>
+</head>
+<body class="flex tech-grid-bg">
+    {{template "sidebar" .}}
+    <div class="flex-1 overflow-auto">
+        <header class="h-16 flex items-center justify-between px-6 border-b border-white/5" style="background:rgba(10,14,39,.6);backdrop-filter:blur(10px);">
+            <div><h1 class="text-lg font-semibold">定时任务</h1><p class="text-xs text-slate-500">管理 Cron 定时任务 — 启动/暂停/停止/删除/立即执行</p></div>
+            <button onclick="openModal()" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>新建任务</button>
+        </header>
+        <main class="p-6 fade-in-up">
+            <div class="glass-card p-4 mb-4 border-cyan-500/20">
+                <div class="flex items-center gap-3">
+                    <svg class="w-5 h-5 text-cyan-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <div class="text-sm text-slate-300">Cron 表达式格式：<code class="text-cyan-400">秒 分 时 日 月 周</code>（6位），例如 <code class="text-cyan-400">*/15 * * * * *</code> = 每15秒</div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 mt-3">
+                    <span class="text-xs text-slate-500 mr-1">常用周期：</span>
+                    <button onclick="setCron('*/15 * * * * *')" class="btn-ghost px-2 py-1 rounded text-xs font-mono">每15秒</button>
+                    <button onclick="setCron('*/30 * * * * *')" class="btn-ghost px-2 py-1 rounded text-xs font-mono">每30秒</button>
+                    <button onclick="setCron('0 */10 * * * *')" class="btn-ghost px-2 py-1 rounded text-xs font-mono">每10分钟</button>
+                    <button onclick="setCron('0 0 * * * *')" class="btn-ghost px-2 py-1 rounded text-xs font-mono">每小时</button>
+                    <button onclick="setCron('0 0 3 * * *')" class="btn-ghost px-2 py-1 rounded text-xs font-mono">每天03:00</button>
+                </div>
+                <div class="hint mt-3"><strong class="text-cyan-400">任务不绑定目标 ID</strong>：每次执行自动扫描域名表，按「任务类型 + 对应检测开关」取出全部已开启的目标逐个检测，结果写入 <code class="text-cyan-400">check_results</code>，可在 <a href="/check-results" class="text-cyan-400">检测结果</a> 页筛选查询，同时回写域名表的最新结果。<br><strong class="text-cyan-400">已实现真实检测</strong>：TCP 端口探测、HTTP|HTTPS 状态码（200~399 正常）、SSL 证书剩余天数；WHOIS / ICP / GOOGLE 为占位（结果 <code>pending</code>），留待二开补充。<br>「日志清理」每天清理 <code class="text-cyan-400">LOG_RETENTION_DAYS</code>（默认 3）天前的请求日志、检测结果与任务日志旧行。全部默认任务创建后为「已停止」，需手动启动。</div>
+            </div>
+            <div class="flex items-center gap-3 mb-4">
+                <input type="text" id="searchInput" placeholder="搜索任务名称..." class="tech-input w-64 text-sm" onkeyup="if(event.key==='Enter')loadTasks(1)">
+                <button onclick="loadTasks(1)" class="btn-ghost px-4 py-2 rounded-lg text-sm">搜索</button>
+                <button onclick="loadTasks(currentPage)" class="btn-ghost px-4 py-2 rounded-lg text-sm flex items-center gap-1">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>刷新</button>
+            </div>
+            <div class="glass-card overflow-hidden">
+                <table class="tech-table">
+                    <thead><tr>
+                        <th data-sort="id" onclick="sorter.toggle('id')">ID <span class="sort-ind">↕</span></th>
+                        <th data-sort="name" onclick="sorter.toggle('name')">任务名称 <span class="sort-ind">↕</span></th>
+                        <th data-sort="cron_spec" onclick="sorter.toggle('cron_spec')">Cron <span class="sort-ind">↕</span></th>
+                        <th data-sort="target_type" onclick="sorter.toggle('target_type')">类型 <span class="sort-ind">↕</span></th>
+                        <th data-sort="status" onclick="sorter.toggle('status')">状态 <span class="sort-ind">↕</span></th>
+                        <th data-sort="last_run" onclick="sorter.toggle('last_run')">上次执行 <span class="sort-ind">↕</span></th>
+                        <th data-sort="next_run" onclick="sorter.toggle('next_run')">下次执行 <span class="sort-ind">↕</span></th>
+                        <th>执行结果</th>
+                        <th>操作</th>
+                    </tr></thead>
+                    <tbody id="tableBody"><tr><td colspan="9" class="text-center text-slate-500 py-8">加载中...</td></tr></tbody>
+                </table>
+            </div>
+            <div id="pagination" class="flex justify-end mt-4"></div>
+        </main>
+    </div>
+    <div id="modal" class="modal-overlay" style="display:none;">
+        <div class="modal-content p-6 fade-in-up">
+            <h2 id="modalTitle" class="text-lg font-semibold mb-4 text-cyan-400">新建任务</h2>
+            <form id="taskForm" class="space-y-4">
+                <input type="hidden" id="editId">
+                <div><label class="block text-sm text-slate-400 mb-1">任务名称 *</label><input type="text" id="f_name" required placeholder="HTTP健康检查" class="tech-input w-full"></div>
+                <div><label class="block text-sm text-slate-400 mb-1">Cron表达式 *</label><input type="text" id="f_cron" required placeholder="*/15 * * * * *" class="tech-input w-full font-mono"><div class="text-xs text-slate-500 mt-1">格式: 秒 分 时 日 月 周（6位）</div></div>
+                <div><label class="block text-sm text-slate-400 mb-1">任务类型 *</label><select id="f_type" class="tech-input w-full"><option value="tcp_check">TCP端口检测（15秒）</option><option value="http_check">HTTP|HTTPS状态码检测（30秒）</option><option value="ssl_check">SSL证书检测（1小时）</option><option value="whois_check">WHOIS到期检测（每天）</option><option value="icp_check">ICP备案检测（1小时）</option><option value="google_check">GOOGLE爆红检测（10分钟）</option><option value="event_remind">事件提醒（每小时）</option><option value="log_cleanup">日志清理（每天03:30）</option><option value="domain_stats">域名统计</option><option value="custom">自定义任务</option></select><div class="text-xs text-slate-500 mt-1">检测目标自动从域名表按已开启的检测项获取，无需指定 ID</div></div>
+                <div><label class="block text-sm text-slate-400 mb-1">JSON 参数（可选）</label>
+                    <textarea id="f_params" rows="4" class="tech-input w-full font-mono text-xs" placeholder='{"tg_chat":"-1001234567890","tg_token":"123456:AAxxx","interval_min":60}'></textarea>
+                    <div class="text-xs text-slate-500 mt-1">
+                        事件提醒任务用它传 Telegram 凭据：<code class="text-cyan-400">tg_chat</code> / <code class="text-cyan-400">tg_token</code>（也可写 <code>chat_id</code> / <code>token</code>），
+                        <code class="text-cyan-400">interval_min</code> 为提醒间隔（分钟，默认 60）。留空则不传参。
+                    </div></div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button type="button" onclick="closeModal()" class="btn-ghost px-4 py-2 rounded-lg text-sm">取消</button>
+                    <button type="submit" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script>
+        let currentPage = 1; let pageSize = 10;
+        const sorter = makeSorter('id', 'desc', p => loadTasks(p));
+        function changePageSize(v) { pageSize = parseInt(v, 10) || 10; loadTasks(1); }
+        const typeMap = {
+            tcp_check:{label:'TCP端口',cls:'badge-info'},
+            http_check:{label:'HTTP|HTTPS',cls:'badge-info'},
+            ssl_check:{label:'SSL证书',cls:'badge-success'},
+            whois_check:{label:'WHOIS到期',cls:'badge-warn'},
+            icp_check:{label:'ICP备案',cls:'badge-info'},
+            google_check:{label:'GOOGLE爆红',cls:'badge-danger'},
+            event_remind:{label:'事件提醒',cls:'badge-warn'},
+            log_cleanup:{label:'日志清理',cls:'badge-success'},
+            domain_stats:{label:'域名统计',cls:'badge-success'},
+            custom:{label:'自定义',cls:'badge-warn'}
+        };
+        const cronPresets = {
+            tcp_check:'*/15 * * * * *', http_check:'*/30 * * * * *',
+            ssl_check:'0 0 * * * *', whois_check:'0 0 3 * * *',
+            icp_check:'0 30 * * * *', google_check:'0 */10 * * * *',
+            event_remind:'0 0 * * * *',
+            log_cleanup:'0 30 3 * * *',
+            domain_stats:'0 */5 * * * *', custom:'0 */5 * * * *'
+        };
+        function setCron(v) { document.getElementById('f_cron').value = v; }
+        document.getElementById('f_type').addEventListener('change', function () {
+            const spec = cronPresets[this.value];
+            if (spec) setCron(spec);
+            // 事件提醒：参数框为空时给一个可直接修改的模板
+            if (this.value === 'event_remind') {
+                const box = document.getElementById('f_params');
+                if (!box.value.trim()) {
+                    box.value = '{\n  "tg_chat": "",\n  "tg_token": "",\n  "interval_min": 60\n}';
+                }
+            }
+        });
+        const statusMap = { running:{label:'运行中',cls:'badge-success',dot:'status-running'}, stopped:{label:'已停止',cls:'badge-danger',dot:'status-stopped'}, paused:{label:'已暂停',cls:'badge-warn',dot:'status-paused'} };
+        async function loadTasks(page) {
+            currentPage = page || 1;
+            const kw = document.getElementById('searchInput').value;
+            const data = await api(`/api/tasks?page=${currentPage}&page_size=${pageSize}&keyword=${encodeURIComponent(kw)}&${sorter.query()}`);
+            if (!data || data.code !== 0) return;
+            const tbody = document.getElementById('tableBody');
+            const list = data.data.list || [];
+            if (!list.length) { tbody.innerHTML = '<tr><td colspan="9" class="text-center text-slate-500 py-8">暂无数据</td></tr>'; }
+            else {
+                tbody.innerHTML = list.map(t => {
+                    const tp = typeMap[t.target_type] || typeMap.custom;
+                    const st = statusMap[t.status] || statusMap.stopped;
+                    let actions = `<button onclick="taskAction(${t.id},'run')" class="btn-ghost px-2.5 py-1 rounded text-xs">执行</button>`;
+                    if (t.status === 'running') { actions += `<button onclick="taskAction(${t.id},'pause')" class="btn-warn px-2.5 py-1 rounded text-xs">暂停</button><button onclick="taskAction(${t.id},'stop')" class="btn-danger px-2.5 py-1 rounded text-xs">停止</button>`; }
+                    else { actions += `<button onclick="taskAction(${t.id},'start')" class="btn-success px-2.5 py-1 rounded text-xs">启动</button>`; }
+                    actions += `<button onclick='editTask(${JSON.stringify(t).replace(/'/g,"&#39;")})' class="btn-ghost px-2.5 py-1 rounded text-xs">编辑</button><button onclick="deleteTask(${t.id})" class="btn-danger px-2.5 py-1 rounded text-xs">删除</button>`;
+                    return `<tr><td class="text-slate-500">${t.id}</td><td class="font-medium text-white">${t.name}</td><td class="font-mono text-cyan-400 text-xs">${t.cron_spec}</td><td><span class="badge ${tp.cls}">${tp.label}</span></td><td><span class="badge ${st.cls}"><span class="status-dot ${st.dot}"></span>${st.label}</span></td><td class="text-slate-500 text-xs">${fmtTime(t.last_run)}</td><td class="text-slate-500 text-xs">${fmtTime(t.next_run)}</td><td class="text-slate-400 text-xs max-w-xs truncate" title="${(t.result||'').replace(/"/g,'&quot;')}">${t.result||'-'}</td><td><div class="flex gap-1.5 flex-wrap">${actions}</div></td></tr>`;
+                }).join('');
+            }
+            renderPagination(document.getElementById('pagination'), data.data.total, currentPage, pageSize, 'loadTasks', 'changePageSize');
+        }
+        function openModal() {
+            document.getElementById('modalTitle').textContent='新建任务';
+            document.getElementById('editId').value='';
+            document.getElementById('taskForm').reset();
+            document.getElementById('f_type').value='tcp_check';
+            document.getElementById('f_params').value='';
+            setCron(cronPresets.tcp_check);
+            document.getElementById('modal').style.display='flex';
+        }
+        function closeModal() { document.getElementById('modal').style.display='none'; }
+        function editTask(t) {
+            document.getElementById('modalTitle').textContent='编辑任务';
+            document.getElementById('editId').value=t.id;
+            document.getElementById('f_name').value=t.name;
+            document.getElementById('f_cron').value=t.cron_spec;
+            document.getElementById('f_type').value=t.target_type;
+            document.getElementById('f_params').value=t.params||'';
+            document.getElementById('modal').style.display='flex';
+        }
+        document.getElementById('taskForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('editId').value;
+            const paramsRaw = document.getElementById('f_params').value.trim();
+            if (paramsRaw) {
+                try { JSON.parse(paramsRaw); }
+                catch (err) { showToast('JSON 参数格式不正确：' + err.message, 'error'); return; }
+            }
+            const payload = {
+                name: document.getElementById('f_name').value,
+                cron_spec: document.getElementById('f_cron').value,
+                target_type: document.getElementById('f_type').value,
+                params: paramsRaw
+            };
+            const url = id ? `/api/tasks/${id}` : '/api/tasks';
+            const data = await api(url, { method: id?'PUT':'POST', body: payload });
+            if (data && data.code === 0) { showToast(id?'更新成功':'创建成功','success'); closeModal(); loadTasks(currentPage); }
+            else showToast(data?.msg||'操作失败','error');
+        });
+        async function taskAction(id, action) {
+            const map = { start:'启动', pause:'暂停', stop:'停止', run:'执行' };
+            if (action !== 'run' && !(await confirmDialog(`确定${map[action]}此任务？`, { danger: action !== 'start', title: '任务操作' }))) return;
+            const data = await api(`/api/tasks/${id}/${action}`, { method: 'POST' });
+            if (data && data.code === 0) { showToast(data.msg||'操作成功','success'); loadTasks(currentPage); }
+            else showToast(data?.msg||'操作失败','error');
+        }
+        async function deleteTask(id) { if(!(await confirmDialog('确定删除此任务？删除不可恢复。'))) return; const d=await api(`/api/tasks/${id}`,{method:'DELETE'}); if(d&&d.code===0){showToast('删除成功','success');loadTasks(currentPage);}else showToast(d?.msg||'失败','error'); }
+        loadTasks(1);
+    </script>
+</body>
+</html>

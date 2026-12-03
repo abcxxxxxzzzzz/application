@@ -1,0 +1,419 @@
+/* ==================== Enterprise Admin — Global CSS ==================== */
+:root {
+    --bg-primary: #0a0e27;
+    --bg-secondary: #111530;
+    --bg-card: rgba(22, 27, 56, 0.6);
+    --border: rgba(255,255,255,0.06);
+    --accent: #00d4ff;
+    --accent-glow: rgba(0, 212, 255, 0.15);
+    --text-primary: #e2e8f0;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+}
+
+* { box-sizing: border-box; }
+body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    margin: 0;
+}
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.2); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(0,212,255,0.4); }
+
+/* 科技感网格背景 */
+.tech-grid-bg {
+    background-image:
+        linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+}
+
+/* 玻璃卡片 */
+.glass-card {
+    background: var(--bg-card);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+/* 按钮 */
+.btn-primary {
+    background: linear-gradient(135deg, #00d4ff, #0099ff);
+    color: #fff; transition: all .3s;
+}
+.btn-primary:hover { box-shadow: 0 0 20px var(--accent-glow); }
+.btn-danger {
+    background: rgba(255,68,102,.15); border: 1px solid rgba(255,68,102,.3);
+    color: #ff4466; transition: all .3s;
+}
+.btn-danger:hover { background: rgba(255,68,102,.25); }
+.btn-success {
+    background: rgba(0,255,136,.15); border: 1px solid rgba(0,255,136,.3);
+    color: #00ff88; transition: all .3s;
+}
+.btn-success:hover { background: rgba(0,255,136,.25); }
+.btn-warn {
+    background: rgba(255,170,0,.15); border: 1px solid rgba(255,170,0,.3);
+    color: #ffaa00; transition: all .3s;
+}
+.btn-warn:hover { background: rgba(255,170,0,.25); }
+.btn-ghost {
+    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1);
+    color: var(--text-secondary); transition: all .3s;
+}
+.btn-ghost:hover { background: rgba(255,255,255,.1); color: var(--text-primary); }
+
+/* 表格 */
+.tech-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.tech-table thead th {
+    background: rgba(0,212,255,.05); border-bottom: 1px solid rgba(0,212,255,.15);
+    padding: 12px 16px; text-align: left; font-size: 13px; font-weight: 600;
+    color: var(--accent); text-transform: uppercase; letter-spacing: .5px;
+}
+.tech-table tbody td { padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 14px; }
+.tech-table tbody tr { transition: all .2s; }
+.tech-table tbody tr:hover { background: rgba(0,212,255,.03); }
+
+/* 输入框 */
+.tech-input {
+    background: rgba(0,0,0,.2); border: 1px solid rgba(255,255,255,.1);
+    color: var(--text-primary); border-radius: 8px; padding: 8px 12px; transition: all .3s;
+}
+.tech-input:focus { border-color: rgba(0,212,255,.5); box-shadow: 0 0 12px rgba(0,212,255,.1); outline: none; }
+
+/* ===== 下拉选择框：深色科技感，替换浏览器原生白底 ===== */
+/* color-scheme:dark 让 Chrome/Edge 的原生下拉弹层跟随深色；
+   option 显式着色兼容 Firefox；SVG 箭头替代系统默认箭头 */
+select { color-scheme: dark; }
+select.tech-input {
+    appearance: none; -webkit-appearance: none; -moz-appearance: none;
+    min-height: 38px; line-height: 1.4;
+    padding: 8px 32px 8px 12px;
+    color: #dbeafe; cursor: pointer;
+    border: 1px solid rgba(0,212,255,.22);
+    background-color: rgba(7,12,34,.92);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.5L6 8.5L10 4.5' fill='none' stroke='%2300d4ff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 11px center;
+    background-size: 12px 12px;
+    transition: border-color .25s, box-shadow .25s, background-color .25s, color .25s;
+}
+select.tech-input:hover {
+    border-color: rgba(0,212,255,.45);
+    background-color: rgba(0,212,255,.07);
+    color: #e0f2fe;
+}
+select.tech-input:focus {
+    border-color: rgba(0,212,255,.7);
+    background-color: rgba(7,12,34,.98);
+    box-shadow: 0 0 0 3px rgba(0,212,255,.10), 0 0 18px rgba(0,212,255,.18);
+    outline: none;
+}
+select.tech-input option {
+    background: #111530; color: #e2e8f0; padding: 8px 10px;
+}
+select.tech-input option:checked,
+select.tech-input option:hover {
+    background: linear-gradient(135deg, rgba(0,212,255,.24), rgba(0,153,255,.16));
+    color: #67e8f9;
+}
+select.tech-input optgroup { background: #0f1430; color: #94a3b8; }
+select.tech-input:disabled { opacity: .5; cursor: not-allowed; }
+/* 日期选择器同样跟随深色主题 */
+input[type=date].tech-input { color-scheme: dark; }
+input[type=date].tech-input::-webkit-calendar-picker-indicator {
+    filter: invert(.72) sepia(.4) saturate(3) hue-rotate(160deg);
+    cursor: pointer; opacity: .85;
+}
+input[type=date].tech-input::-webkit-calendar-picker-indicator:hover { opacity: 1; }
+
+/* 徽章 */
+.badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 10px; border-radius: 20px; font-size: 12px; font-weight: 500;
+}
+.badge-success { background: rgba(0,255,136,.1); border: 1px solid rgba(0,255,136,.3); color: #00ff88; }
+.badge-danger  { background: rgba(255,68,102,.1); border: 1px solid rgba(255,68,102,.3); color: #ff4466; }
+.badge-info    { background: rgba(0,212,255,.1);  border: 1px solid rgba(0,212,255,.3);  color: #00d4ff; }
+.badge-warn    { background: rgba(255,170,0,.1);  border: 1px solid rgba(255,170,0,.3);  color: #ffaa00; }
+
+/* 模态框 */
+.modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.6); backdrop-filter: blur(4px);
+    z-index: 1000; display: flex; align-items: center; justify-content: center;
+}
+.modal-content {
+    background: #161b38; border: 1px solid rgba(0,212,255,.2); border-radius: 16px;
+    max-width: 520px; width: 90%; max-height: 85vh; overflow-y: auto;
+    box-shadow: 0 20px 60px rgba(0,0,0,.5);
+}
+
+/* 状态点 */
+.status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.status-active   { background: #00ff88; box-shadow: 0 0 6px #00ff88; }
+.status-inactive { background: #ff4466; box-shadow: 0 0 6px #ff4466; }
+.status-running  { background: #00ff88; animation: pulse-glow 2s infinite; }
+.status-stopped  { background: #666; }
+.status-paused   { background: #ffaa00; }
+
+/* 动画 */
+@keyframes fadeInUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.fade-in-up { animation: fadeInUp .4s ease-out; }
+@keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes fadeOut { from { opacity: 1; } to { opacity: 0; transform: translateX(20px); } }
+@keyframes pulse-glow { 0%,100% { box-shadow: 0 0 5px rgba(0,255,200,.5); } 50% { box-shadow: 0 0 15px rgba(0,255,200,.8); } }
+
+/* 侧边栏导航项 */
+.nav-item {
+    display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+    border-radius: 8px; color: var(--text-secondary); font-size: 14px;
+    transition: all .25s; cursor: pointer; text-decoration: none;
+}
+.nav-item:hover { background: rgba(0,212,255,.05); color: var(--accent); }
+.nav-item.active { background: rgba(0,212,255,.1); color: var(--accent); border-left: 3px solid var(--accent); padding-left: 13px; }
+
+/* ===== 检测列：「启用状态 | 检测目标/结果」合并单元格 ===== */
+.switch-cell { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sw { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; letter-spacing: .3px; }
+.sw-on  { color: #00ff88; background: rgba(0,255,136,.10); border: 1px solid rgba(0,255,136,.28); }
+.sw-off { color: #7c8aa5; background: rgba(148,163,184,.08); border: 1px solid rgba(148,163,184,.18); }
+.sw-mute{ color: #64748b; }
+.cell-sep { color: rgba(148,163,184,.35); font-weight: 300; user-select: none; }
+.cell-val { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.cell-val .badge { padding: 1px 8px; font-size: 11px; }
+.muted { color: #64748b; font-size: 12px; }
+.chip { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 4px; letter-spacing: .5px; }
+.chip-ip     { color: #ffaa00; background: rgba(255,170,0,.10); border: 1px solid rgba(255,170,0,.25); }
+.chip-domain { color: #00d4ff; background: rgba(0,212,255,.10); border: 1px solid rgba(0,212,255,.25); }
+.modal-wide { max-width: 760px; }
+.check-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+.check-item {
+    display: flex; align-items: center; gap: 8px; padding: 9px 12px;
+    background: rgba(0,0,0,.18); border: 1px solid rgba(255,255,255,.08);
+    border-radius: 8px; font-size: 13px; cursor: pointer; transition: all .2s;
+}
+.check-item:hover { border-color: rgba(0,212,255,.35); }
+.check-item input[type=checkbox] { accent-color: #00d4ff; width: 15px; height: 15px; }
+.toolbar-btn { white-space: nowrap; }
+.hint { font-size: 11px; color: #64748b; line-height: 1.6; }
+.mini-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.mini-table th { text-align: left; padding: 8px 10px; color: #00d4ff; border-bottom: 1px solid rgba(0,212,255,.18); }
+.mini-table td { padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,.05); color: #cbd5e1; }
+
+/* ===== 域名管理：组合筛选面板（11 个下拉框，自适应换行） ===== */
+.filter-panel {
+    background: rgba(22,27,56,.45);
+    border: 1px solid rgba(0,212,255,.10);
+    border-radius: 12px;
+    padding: 14px 16px;
+}
+.filter-panel-head {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: #7c8aa5; margin-bottom: 12px;
+}
+.filter-panel-head::before {
+    content: ''; display: inline-block; width: 3px; height: 12px;
+    border-radius: 2px; background: #00d4ff; box-shadow: 0 0 8px rgba(0,212,255,.6);
+}
+.filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+    gap: 10px 12px;
+    align-items: end;
+}
+.filter-item label {
+    display: block; font-size: 11px; color: #7c8aa5;
+    margin-bottom: 4px; letter-spacing: .3px;
+}
+.filter-item select.tech-input,
+.filter-item input.tech-input {
+    width: 100%; min-height: 34px; font-size: 12px;
+    padding: 6px 30px 6px 10px;
+}
+.filter-item input.tech-input { padding-right: 10px; }
+.filter-actions {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    padding-top: 12px; margin-top: 4px;
+    border-top: 1px solid rgba(255,255,255,.06);
+}
+.filter-actions .btn-ghost,
+.filter-actions .btn-primary { min-height: 34px; }
+
+/* ===== 组管理：Telegram 绑定列 ===== */
+.tg-cell { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.6; }
+.tg-cell .tg-mask { color: #64748b; }
+.tg-none { color: #64748b; font-size: 11px; }
+
+/* ===== 表头排序：可点击列 + 升降序指示 ===== */
+.tech-table thead th[data-sort] {
+    cursor: pointer; user-select: none; white-space: nowrap;
+    transition: color .2s, background .2s;
+}
+.tech-table thead th[data-sort]:hover {
+    color: #7df3ff; background: rgba(0,212,255,.10);
+}
+.tech-table thead th[data-sort].sorted {
+    color: #fff; background: rgba(0,212,255,.13);
+    box-shadow: inset 0 -2px 0 rgba(0,212,255,.65);
+}
+.sort-ind {
+    display: inline-block; margin-left: 5px; font-size: 10px;
+    color: #475569; vertical-align: middle; letter-spacing: 0;
+}
+.sort-ind.active { color: #00d4ff; text-shadow: 0 0 8px rgba(0,212,255,.7); }
+
+/* ===== 分页条：总数 + 每页条数 + 翻页 ===== */
+.pager-bar {
+    display: flex; align-items: center; gap: 14px;
+    flex-wrap: wrap; justify-content: flex-end;
+}
+.pager-total { font-size: 12px; color: #7c8aa5; margin-right: auto; }
+.pager-total b { color: #00d4ff; font-weight: 600; }
+.pager-size { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #7c8aa5; }
+.pager-size select.tech-input {
+    min-height: 30px; padding: 3px 28px 3px 9px; font-size: 12px;
+}
+.pager-btns { display: flex; align-items: center; gap: 6px; }
+.pager-btn {
+    min-width: 34px; padding: 5px 10px; font-size: 12px;
+    border: 1px solid rgba(148,163,184,.28); border-radius: 8px;
+    color: #94a3b8; background: rgba(255,255,255,.03);
+    cursor: pointer; transition: all .2s;
+}
+.pager-btn:hover { border-color: rgba(0,212,255,.55); color: #00d4ff; }
+.pager-btn.active {
+    border-color: #00d4ff; color: #00d4ff;
+    background: rgba(0,212,255,.10); font-weight: 600;
+}
+
+/* ===== 事件提醒：状态与到期高亮 ===== */
+.reminder-due { color: #ff8a5b; font-weight: 600; }
+.reminder-overdue { color: #ff4466; font-weight: 600; }
+.reminder-ok { color: #94a3b8; }
+.reminder-title { font-weight: 600; color: #e2e8f0; }
+.reminder-content { font-size: 11px; color: #64748b; margin-top: 3px; max-width: 320px; }
+
+/* ===== 侧边栏：收缩 / 展开 ===== */
+.sidebar {
+    width: 240px; flex-shrink: 0;
+    transition: width .22s ease;
+    overflow: hidden;
+}
+.sidebar.collapsed { width: 64px; }
+
+.sidebar-header { transition: padding .22s ease, gap .22s ease; }
+
+.sidebar-toggle {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; padding: 0;
+    border-radius: 7px; cursor: pointer;
+    color: #64748b; background: rgba(255,255,255,.04);
+    border: 1px solid rgba(255,255,255,.08);
+    transition: color .2s, background .2s, border-color .2s;
+}
+.sidebar-toggle:hover {
+    color: #00d4ff; border-color: rgba(0,212,255,.45);
+    background: rgba(0,212,255,.10);
+}
+.sidebar-toggle svg { width: 15px; height: 15px; transition: transform .22s ease; }
+.sidebar.collapsed .sidebar-toggle svg { transform: rotate(180deg); }
+
+/* 折叠态：隐藏品牌文字与 Logo，只留居中的展开按钮 */
+.sidebar.collapsed .sidebar-logo,
+.sidebar.collapsed .sidebar-brand { display: none; }
+.sidebar.collapsed .sidebar-header {
+    justify-content: center; padding-left: 0; padding-right: 0; gap: 0;
+}
+
+/* 折叠态：导航只显示图标，居中并保留悬浮提示 */
+.sidebar.collapsed .nav-item {
+    justify-content: center; padding-left: 0; padding-right: 0; gap: 0;
+}
+.sidebar.collapsed .nav-item span { display: none; }
+.sidebar.collapsed .nav-item.active {
+    border-left: none; padding-left: 0;
+    background: rgba(0,212,255,.12);
+    box-shadow: inset 0 0 0 1px rgba(0,212,255,.35);
+}
+
+/* 折叠态：底部用户区竖排（头像 + 退出），隐藏用户名 */
+.sidebar.collapsed .sidebar-user {
+    flex-direction: column; align-items: center; gap: 8px;
+}
+.sidebar.collapsed .sidebar-user-meta { display: none; }
+
+/* ===== 确认弹窗（替代原生 confirm，科技感） ===== */
+.confirm-overlay {
+    position: fixed; inset: 0; z-index: 9998;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+    background: rgba(4, 7, 20, .72);
+    backdrop-filter: blur(4px);
+    opacity: 0; transition: opacity .16s ease;
+}
+.confirm-overlay.show { opacity: 1; }
+.confirm-overlay.closing { opacity: 0; }
+
+.confirm-card {
+    width: 100%; max-width: 420px;
+    padding: 24px 24px 18px;
+    border-radius: 14px;
+    background: linear-gradient(160deg, rgba(24,30,62,.98), rgba(14,18,42,.98));
+    border: 1px solid rgba(0,212,255,.18);
+    box-shadow: 0 24px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.02) inset;
+    transform: translateY(8px) scale(.98);
+    transition: transform .18s cubic-bezier(.2,.9,.3,1);
+}
+.confirm-overlay.show .confirm-card { transform: translateY(0) scale(1); }
+
+.confirm-icon {
+    width: 42px; height: 42px; margin-bottom: 14px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 11px;
+    color: #00d4ff; background: rgba(0,212,255,.10);
+    border: 1px solid rgba(0,212,255,.28);
+}
+.confirm-icon.danger {
+    color: #ff5c7a; background: rgba(255,68,102,.10);
+    border-color: rgba(255,68,102,.30);
+}
+.confirm-icon svg { width: 20px; height: 20px; }
+
+.confirm-title {
+    font-size: 15px; font-weight: 600; color: #e2e8f0;
+    margin-bottom: 8px; letter-spacing: .2px;
+}
+.confirm-msg {
+    font-size: 13px; line-height: 1.7; color: #94a3b8;
+    white-space: pre-wrap; word-break: break-word;
+}
+.confirm-actions {
+    display: flex; justify-content: flex-end; gap: 10px;
+    margin-top: 22px;
+}
+.confirm-btn {
+    min-width: 84px; padding: 8px 16px;
+    font-size: 13px; font-weight: 500;
+    border-radius: 9px; cursor: pointer;
+    transition: all .2s; outline: none;
+}
+.confirm-btn.cancel {
+    color: #94a3b8; background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,255,255,.10);
+}
+.confirm-btn.cancel:hover { background: rgba(255,255,255,.10); color: #e2e8f0; }
+.confirm-btn.ok {
+    color: #04121c; background: linear-gradient(135deg, #00d4ff, #0099ff);
+    border: 1px solid transparent;
+}
+.confirm-btn.ok:hover { box-shadow: 0 0 18px rgba(0,212,255,.35); }
+.confirm-btn.ok.danger {
+    color: #fff; background: linear-gradient(135deg, #ff4466, #d9264d);
+}
+.confirm-btn.ok.danger:hover { box-shadow: 0 0 18px rgba(255,68,102,.35); }
+.confirm-btn:focus-visible {
+    box-shadow: 0 0 0 3px rgba(0,212,255,.28);
+}

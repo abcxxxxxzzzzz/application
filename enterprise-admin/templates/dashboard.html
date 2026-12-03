@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Admin — 仪表盘</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/static/css/admin.css">
+    <script src="/static/js/app.js"></script>
+</head>
+<body class="flex tech-grid-bg">
+    {{template "sidebar" .}}
+    <div class="flex-1 overflow-auto">
+        <header class="h-16 flex items-center justify-between px-6 border-b border-white/5" style="background:rgba(10,14,39,.6);backdrop-filter:blur(10px);">
+            <div><h1 class="text-lg font-semibold">仪表盘</h1><p class="text-xs text-slate-500">系统总览</p></div>
+            <div class="flex items-center gap-4 text-xs text-slate-400">
+                <span class="flex items-center gap-1.5"><span class="status-dot status-active"></span>系统正常</span>
+                <span id="currentTime"></span>
+            </div>
+        </header>
+        <main class="p-6 space-y-6 fade-in-up">
+            <div class="grid grid-cols-4 gap-4">
+                <div class="glass-card p-5 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-20 h-20 bg-cyan-500/5 rounded-full -mr-8 -mt-8"></div>
+                    <div class="relative">
+                        <div class="text-xs text-slate-400 uppercase tracking-wider mb-2">组总数</div>
+                        <div class="text-3xl font-bold text-cyan-400" id="statGroups">-</div>
+                    </div>
+                </div>
+                <div class="glass-card p-5 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-20 h-20 bg-blue-500/5 rounded-full -mr-8 -mt-8"></div>
+                    <div class="relative">
+                        <div class="text-xs text-slate-400 uppercase tracking-wider mb-2">域名总数</div>
+                        <div class="text-3xl font-bold text-blue-400" id="statDomains">-</div>
+                    </div>
+                </div>
+                <div class="glass-card p-5 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-20 h-20 bg-purple-500/5 rounded-full -mr-8 -mt-8"></div>
+                    <div class="relative">
+                        <div class="text-xs text-slate-400 uppercase tracking-wider mb-2">定时任务</div>
+                        <div class="text-3xl font-bold text-purple-400" id="statTasks">-</div>
+                    </div>
+                </div>
+                <div class="glass-card p-5 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-20 h-20 bg-orange-500/5 rounded-full -mr-8 -mt-8"></div>
+                    <div class="relative">
+                        <div class="text-xs text-slate-400 uppercase tracking-wider mb-2">请求日志</div>
+                        <div class="text-3xl font-bold text-orange-400" id="statLogs">-</div>
+                    </div>
+                </div>
+            </div>
+            <div class="grid grid-cols-3 gap-4">
+                <div class="col-span-2 glass-card p-5">
+                    <h2 class="text-sm font-semibold text-cyan-400 flex items-center gap-2 mb-4">
+                        <span class="w-1 h-4 bg-cyan-400 rounded-full"></span>最近24小时请求趋势
+                    </h2>
+                    <div style="height:240px;"><canvas id="requestChart"></canvas></div>
+                </div>
+                <div class="glass-card p-5">
+                    <h2 class="text-sm font-semibold text-cyan-400 flex items-center gap-2 mb-4">
+                        <span class="w-1 h-4 bg-cyan-400 rounded-full"></span>最近请求
+                    </h2>
+                    <div id="recentLogs" class="space-y-2 max-h-60 overflow-y-auto">
+                        <div class="text-xs text-slate-500 text-center py-4">加载中...</div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+        function updateTime() {
+            const d = new Date(), p = n => String(n).padStart(2,'0');
+            document.getElementById('currentTime').textContent = `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+        }
+        updateTime(); setInterval(updateTime, 1000);
+
+        async function loadDashboard() {
+            const data = await api('/api/dashboard');
+            if (!data || data.code !== 0) return;
+            const d = data.data;
+            document.getElementById('statGroups').textContent = d.groups;
+            document.getElementById('statDomains').textContent = d.domains;
+            document.getElementById('statTasks').textContent = d.tasks;
+            document.getElementById('statLogs').textContent = d.logs;
+            const el = document.getElementById('recentLogs');
+            if (d.recent && d.recent.length > 0) {
+                el.innerHTML = d.recent.map(l => `<div class="text-xs p-2 rounded-lg bg-white/3 border border-white/5">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="badge ${l.method==='GET'?'badge-info':l.method==='POST'?'badge-success':'badge-warn'}">${l.method}</span>
+                        <span class="text-slate-500">${l.duration}ms</span></div>
+                    <div class="text-slate-300 truncate font-mono text-[11px]">${l.path}</div></div>`).join('');
+            } else { el.innerHTML = '<div class="text-xs text-slate-500 text-center py-4">暂无请求记录</div>'; }
+            if (d.stats && d.stats.length > 0) renderChart(d.stats);
+        }
+
+        function renderChart(stats) {
+            const ctx = document.getElementById('requestChart').getContext('2d');
+            const labels = stats.map(s => s.hour), counts = stats.map(s => s.count);
+            const g = ctx.createLinearGradient(0, 0, 0, 240);
+            g.addColorStop(0, 'rgba(0,212,255,.4)'); g.addColorStop(1, 'rgba(0,212,255,.02)');
+            new Chart(ctx, { type: 'line', data: { labels, datasets: [{ label: '请求数', data: counts, borderColor: '#00d4ff', backgroundColor: g, fill: true, tension: .4, pointRadius: 3, pointBackgroundColor: '#00d4ff', pointBorderColor: '#0a0e27', pointBorderWidth: 2 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { color: 'rgba(255,255,255,.03)' }, ticks: { color: '#64748b', font: { size: 11 } } }, y: { grid: { color: 'rgba(255,255,255,.03)' }, ticks: { color: '#64748b', font: { size: 11 } }, beginAtZero: true } } } });
+        }
+        loadDashboard(); setInterval(loadDashboard, 30000);
+    </script>
+</body>
+</html>

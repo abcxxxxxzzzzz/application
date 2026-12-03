@@ -1,0 +1,35 @@
+# 控制中心配置
+# 启动: ./console -c deploy/console.yaml
+
+listen_addr: ":8080"
+admin_token_ttl: "12h"
+node_token: "change-me-node-token"   # 与所有边缘节点一致
+
+mysql:
+  dsn: "gameshield:gameshield@tcp(127.0.0.1:3306)/gameshield?parseTime=true&charset=utf8mb4"
+  max_open_conns: 20
+  max_idle_conns: 5
+
+scheduler_private_key: ""       # Ed25519 seed hex (64字符), 留空自动生成
+oss_push_url: ""                # 调度快照推送的多云 OSS 地址 (可选)
+node_offline_after: "30s"       # 超过此时间无心跳判定节点离线
+
+cors_origins:
+  - "http://localhost:8080"
+
+# 来源城市/省份解析 (用于按用户来源省份下发节点)
+# 解析顺序: 本地 CIDR 表 -> 本地 mmdb 库 -> 内存缓存 -> 三方接口
+#
+# 【推荐】生产环境只用本地库, 把 geoip_url 留空即可完全不依赖外部服务:
+#   geoip_mmdb_file: "deploy/GeoLite2-City.mmdb"
+# 支持 MaxMind GeoLite2-City/Country、ip2location LITE (DB11)、DB-IP Lite, 均为 .mmdb 格式,
+# 免费下载后放到 deploy/ 即可; 多个文件用逗号分隔 (按顺序查找, 先命中先返回)。
+geoip_mmdb_file: ""
+# 本地 CIDR 表: 自定义覆盖/精确修正用, 格式 cidr,country[,city,province], 逗号分隔多文件
+geoip_cidr_file: "deploy/geoip_cidr.csv,deploy/geoip_city.csv"
+# 三方兜底 (可留空 = 关闭)。ip-api.com 免费额度 45 次/分钟, 上量后建议只做本地库。
+geoip_url: "http://ip-api.com/json/{ip}?lang=zh-CN&fields=countryCode,regionName,city"
+geoip_cache_ttl: "24h"      # 命中结果缓存
+geoip_api_qpm: 40           # 三方接口每分钟上限 (0=默认40, 负数=不限); 超限直接按未知处理不阻塞
+geoip_api_timeout: "800ms"  # 单次三方请求超时
+

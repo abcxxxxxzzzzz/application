@@ -1,0 +1,35 @@
+# 边缘节点网关配置 (无 GA 依赖, 节点部署在任意云/IDC)
+# 启动: ./edge-gateway -c deploy/edge.yaml
+
+node_id: 1
+node_token: "change-me-node-token"      # 与控制中心一致
+console_url: "http://127.0.0.1:8080"
+
+tcp_listen: ":9001"              # SDK 直连端口 (无 Proxy Protocol)
+udp_listen: ":9002"              # KCP 游戏加速端口 (enable_udp: false 时不监听)
+# GA 回源专用端口: 若该节点作为 GA 后端, 填独立端口, GA 监听回源到此端口。
+# 不同 GA 入口可回源到不同端口, 用逗号分隔即可 (如 ":9101,:9102,:9103")。
+# 这些端口强制剥离 GA 注入的 Proxy Protocol 头以还原玩家真实 IP, 与直连端口互不干扰。
+ga_backend_tcp_listen: ""        # 留空 = 不启用; 多个端口用逗号分隔
+
+# 安全策略
+first_packet_timeout: "2s"
+replay_window: 30
+kcp_key: "change-me-kcp-key"     # KCP+AES 加密密钥 (与 SDK KCPKey 一致)
+# 只用 TCP 隧道 (客户端不跑 UDP 业务) 时置 false: 节点不再监听 udp_listen,
+# kcp_key 也可以留空, 少一个必填项和一次 UDP 端口占用。默认 true。
+enable_udp: true
+flood_threshold: 100
+ban_expire: "24h"
+enable_proxy_protocol: false     # 若节点前有自建LB注入PP头则为 true
+
+# GeoIP 来源国家解析: 本地 mmdb / 本地 CIDR 表优先, 三方接口兜底 (可全部本地)
+geoip_mmdb_file: ""              # 本地 mmdb 库 (推荐): GeoLite2-City.mmdb / ip2location LITE
+geoip_cidr_file: "deploy/geoip_cidr.csv"   # 自定义覆盖表 cidr,country[,city,province]
+geoip_url: ""                    # 三方兜底, 留空=只用本地库 (推荐)
+geoip_cache_ttl: "24h"
+geoip_api_qpm: 40                # 三方每分钟上限 (0=默认40, 负数=不限)
+geoip_api_timeout: "800ms"
+
+heartbeat_interval: "5s"         # 可用性心跳上报周期
+log_flush_interval: "5s"         # 链路日志批量上报周期

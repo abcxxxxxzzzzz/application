@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Admin — 账户设置</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/static/css/admin.css">
+    <script src="/static/js/app.js"></script>
+</head>
+<body class="flex tech-grid-bg">
+    {{template "sidebar" .}}
+    <div class="flex-1 overflow-auto">
+        <header class="h-16 flex items-center justify-between px-6 border-b border-white/5" style="background:rgba(10,14,39,.6);backdrop-filter:blur(10px);">
+            <div><h1 class="text-lg font-semibold">账户设置</h1><p class="text-xs text-slate-500">修改登录密码 — 需先验证当前密码</p></div>
+        </header>
+        <main class="p-6 fade-in-up">
+            <div class="max-w-xl">
+                <div class="glass-card p-6">
+                    <div class="flex items-center gap-3 mb-6">
+                        <div class="w-11 h-11 rounded-full bg-gradient-to-br from-purple-500 to-pink-600 flex items-center justify-center text-base font-bold">
+                            {{if .username}}{{slice .username 0 1}}{{else}}A{{end}}
+                        </div>
+                        <div>
+                            <div class="text-sm font-semibold text-white">{{.username}}</div>
+                            <div class="text-xs text-slate-500">管理员</div>
+                        </div>
+                    </div>
+
+                    <form id="pwdForm" class="space-y-4" autocomplete="off">
+                        <div>
+                            <label class="block text-sm text-slate-400 mb-1">当前密码 *</label>
+                            <input type="password" id="f_old" required autocomplete="current-password"
+                                   class="tech-input w-full" placeholder="请输入当前登录密码">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-slate-400 mb-1">新密码 *</label>
+                            <input type="password" id="f_new" required autocomplete="new-password"
+                                   class="tech-input w-full" placeholder="至少 8 位">
+                            <div class="hint mt-1">建议包含大小写字母、数字与符号，长度 8~72 位</div>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-slate-400 mb-1">确认新密码 *</label>
+                            <input type="password" id="f_confirm" required autocomplete="new-password"
+                                   class="tech-input w-full" placeholder="再次输入新密码">
+                        </div>
+                        <div class="flex items-center justify-end gap-3 pt-2">
+                            <button type="reset" class="btn-ghost px-4 py-2 rounded-lg text-sm">清空</button>
+                            <button type="submit" class="btn-primary px-5 py-2 rounded-lg text-sm font-medium">确认修改</button>
+                        </div>
+                    </form>
+                </div>
+                <p class="hint mt-4">修改成功后当前登录状态保持有效；下次登录请使用新密码。若忘记密码，可在服务器上重置数据库 <code>admins.password</code> 字段（bcrypt 哈希）。</p>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        (function () {
+            var form = document.getElementById('pwdForm');
+            var oldEl = document.getElementById('f_old');
+            var newEl = document.getElementById('f_new');
+            var confirmEl = document.getElementById('f_confirm');
+
+            form.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                var oldPwd = oldEl.value;
+                var newPwd = newEl.value;
+                var confirmPwd = confirmEl.value;
+
+                if (!oldPwd.trim()) { showToast('请输入当前密码', 'error'); oldEl.focus(); return; }
+                if (!newPwd.trim()) { showToast('请输入新密码', 'error'); newEl.focus(); return; }
+                if (newPwd !== confirmPwd) { showToast('两次输入的新密码不一致', 'error'); confirmEl.focus(); return; }
+                if (newPwd.length < 8) { showToast('新密码至少 8 位', 'error'); newEl.focus(); return; }
+                if (newPwd === oldPwd) { showToast('新密码不能与当前密码相同', 'error'); newEl.focus(); return; }
+
+                var d = await api('/api/account/password', {
+                    method: 'POST',
+                    body: { old_password: oldPwd, new_password: newPwd, confirm_password: confirmPwd }
+                });
+                if (d && d.code === 0) {
+                    showToast(d.msg || '密码修改成功', 'success');
+                    form.reset();
+                } else {
+                    showToast((d && d.msg) || '修改失败', 'error');
+                }
+            });
+        })();
+    </script>
+</body>
+</html>

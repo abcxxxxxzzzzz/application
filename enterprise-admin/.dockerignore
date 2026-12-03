@@ -1,0 +1,27 @@
+# 构建上下文排除项（减小镜像构建时的传输体积）
+.git
+.gitignore
+
+# 本地配置与密钥，绝不进镜像
+.env
+.env.local
+
+# 构建产物与日志
+bin/
+logs/
+*.exe
+*.test
+*.out
+
+# 压缩包
+*.zip
+*.tar.gz
+*.tgz
+
+# 临时/测试文件
+zz_*_test.go
+.DS_Store
+*.swp
+
+# 说明：enterprise-admin-linux-* 预编译二进制**不排除**，
+# 因为 Dockerfile.prebuilt 需要它参与构建上下文。

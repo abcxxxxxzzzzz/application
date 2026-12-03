@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Admin — MFA 验证</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/static/css/admin.css">
+    <script src="/static/js/app.js"></script>
+    <style>
+        .tech-bg { background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 50%, #0d1129 100%); position: relative; overflow: hidden; }
+        .tech-bg::before { content:''; position:absolute; inset:0; background-image: linear-gradient(rgba(0,255,255,.03) 1px,transparent 1px), linear-gradient(90deg,rgba(0,255,255,.03) 1px,transparent 1px); background-size:50px 50px; animation: gridMove 20s linear infinite; }
+        @keyframes gridMove { 0%{transform:translateY(0)} 100%{transform:translateY(50px)} }
+        .glass-card { background: rgba(255,255,255,.05); backdrop-filter: blur(20px); border:1px solid rgba(0,255,255,.15); box-shadow:0 8px 32px rgba(0,0,0,.4); }
+        .neon-input { background:rgba(0,0,0,.3); border:1px solid rgba(0,255,255,.2); transition:all .3s; }
+        .neon-input:focus { border-color:rgba(0,255,255,.6); box-shadow:0 0 20px rgba(0,255,255,.15); outline:none; }
+        .btn-cyber { background:linear-gradient(135deg,#00d4ff,#0099ff); transition:all .3s; }
+        .btn-cyber:hover { box-shadow:0 0 30px rgba(0,212,255,.4); transform:translateY(-1px); }
+    </style>
+</head>
+<body class="tech-bg min-h-screen flex items-center justify-center text-white">
+    <div class="relative z-10 w-full max-w-md mx-4">
+        <div class="text-center mb-8">
+            <div class="inline-flex items-center justify-center w-16 h-16 mb-4 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 shadow-lg shadow-cyan-500/30">
+                <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            </div>
+            <h1 class="text-2xl font-bold text-cyan-400">MFA 二次验证</h1>
+            <p class="text-sm text-slate-400 mt-2">请打开 Google Authenticator 输入验证码</p>
+        </div>
+        <div class="glass-card rounded-2xl p-8">
+            <form id="mfaForm" class="space-y-5">
+                <div>
+                    <label class="block text-sm text-slate-300 mb-2">6位验证码</label>
+                    <input type="text" id="code" required maxlength="6" pattern="[0-9]{6}"
+                        class="neon-input w-full px-4 py-3 rounded-lg text-white text-center text-2xl tracking-[0.5em] font-mono"
+                        placeholder="000000" inputmode="numeric">
+                </div>
+                <div id="errorMsg" class="hidden text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-2"></div>
+                <button type="submit" class="btn-cyber w-full py-3 rounded-lg font-semibold text-white text-lg">验 证</button>
+            </form>
+            <div class="mt-6 text-center">
+                <a href="/login" class="text-xs text-slate-500 hover:text-cyan-400 transition">← 返回登录</a>
+            </div>
+        </div>
+    </div>
+    <script>
+        document.getElementById('code').addEventListener('input', (e) => {
+            e.target.value = e.target.value.replace(/\D/g, '');
+        });
+        document.getElementById('mfaForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const code = document.getElementById('code').value;
+            const errEl = document.getElementById('errorMsg');
+            errEl.classList.add('hidden');
+            const data = await api('/api/mfa/verify', { method: 'POST', body: { code } });
+            if (!data) return;
+            if (data.code === 0) {
+                showToast('验证成功', 'success');
+                setTimeout(() => window.location.href = '/dashboard', 500);
+            } else {
+                errEl.textContent = data.msg || '验证失败';
+                errEl.classList.remove('hidden');
+            }
+        });
+    </script>
+</body>
+</html>

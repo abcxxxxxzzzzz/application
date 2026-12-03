@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Admin — 登录</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/static/css/admin.css">
+    <script src="/static/js/app.js"></script>
+    <style>
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .tech-bg {
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 50%, #0d1129 100%);
+            position: relative; overflow: hidden;
+        }
+        .tech-bg::before {
+            content: ''; position: absolute; inset: 0;
+            background-image:
+                linear-gradient(rgba(0,255,255,.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,255,255,.03) 1px, transparent 1px);
+            background-size: 50px 50px; animation: gridMove 20s linear infinite;
+        }
+        .tech-bg::after {
+            content: ''; position: absolute; top: -50%; left: -50%;
+            width: 200%; height: 200%;
+            background: radial-gradient(circle at 30% 50%, rgba(0,200,255,.08) 0%, transparent 50%),
+                        radial-gradient(circle at 70% 50%, rgba(120,0,255,.08) 0%, transparent 50%);
+            animation: glow 8s ease-in-out infinite alternate;
+        }
+        @keyframes gridMove { 0%{transform:translateY(0)} 100%{transform:translateY(50px)} }
+        @keyframes glow { 0%{opacity:.5} 100%{opacity:1} }
+        @keyframes fadeIn { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+        .glass-card {
+            background: rgba(255,255,255,.05); backdrop-filter: blur(20px);
+            border: 1px solid rgba(0,255,255,.15);
+            box-shadow: 0 8px 32px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.05);
+        }
+        .neon-input {
+            background: rgba(0,0,0,.3); border: 1px solid rgba(0,255,255,.2); transition: all .3s;
+        }
+        .neon-input:focus { border-color: rgba(0,255,255,.6); box-shadow: 0 0 20px rgba(0,255,255,.15), inset 0 0 10px rgba(0,255,255,.05); outline: none; }
+        .btn-cyber {
+            background: linear-gradient(135deg, #00d4ff 0%, #0099ff 100%);
+            transition: all .3s; position: relative; overflow: hidden;
+        }
+        .btn-cyber::before {
+            content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,.2), transparent); transition: left .5s;
+        }
+        .btn-cyber:hover::before { left: 100%; }
+        .btn-cyber:hover { box-shadow: 0 0 30px rgba(0,212,255,.4); transform: translateY(-1px); }
+        .scan-line { position: absolute; top: 0; left: 0; right: 0; height: 2px;
+            background: linear-gradient(90deg, transparent, #00ffcc, transparent); animation: scan 3s linear infinite; }
+        @keyframes scan { 0%{top:0} 100%{top:100%} }
+    </style>
+</head>
+<body class="tech-bg min-h-screen flex items-center justify-center text-white">
+    <div class="relative z-10 w-full max-w-md mx-4" style="animation: fadeIn .6s ease-out;">
+        <div class="text-center mb-8">
+            <div class="inline-flex items-center justify-center w-16 h-16 mb-4 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 shadow-lg shadow-cyan-500/30">
+                <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2a4 4 0 00-4-4H3m18 6v-2a4 4 0 00-4-4h-2M9 7V5a4 4 0 00-4-4H3m18 6V5a4 4 0 00-4-4h-2"/></svg>
+            </div>
+            <h1 class="text-3xl font-bold bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">Enterprise Admin</h1>
+            <p class="text-sm text-slate-400 mt-1">企业级后台管理系统</p>
+        </div>
+        <div class="glass-card rounded-2xl p-8 relative overflow-hidden">
+            <div class="scan-line"></div>
+            <h2 class="text-xl font-semibold mb-6 flex items-center gap-2">
+                <span class="w-1.5 h-5 bg-cyan-400 rounded-full"></span>系统登录
+            </h2>
+            <form id="loginForm" class="space-y-5">
+                <div>
+                    <label class="block text-sm text-slate-300 mb-2">账户</label>
+                    <input type="text" id="username" required class="neon-input w-full px-4 py-3 rounded-lg text-white placeholder-slate-500" placeholder="请输入用户名">
+                </div>
+                <div>
+                    <label class="block text-sm text-slate-300 mb-2">密码</label>
+                    <input type="password" id="password" required class="neon-input w-full px-4 py-3 rounded-lg text-white placeholder-slate-500" placeholder="请输入密码">
+                </div>
+                <div id="errorMsg" class="hidden text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-2"></div>
+                <button type="submit" class="btn-cyber w-full py-3 rounded-lg font-semibold text-white text-lg">登 录</button>
+            </form>
+            <div class="mt-6 pt-6 border-t border-slate-700/50 text-center">
+                <p class="text-xs text-slate-500">默认账号: admin / admin123</p>
+            </div>
+        </div>
+        <p class="text-center text-xs text-slate-600 mt-6">&copy; 2024 Enterprise Admin Panel</p>
+    </div>
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const errEl = document.getElementById('errorMsg');
+            errEl.classList.add('hidden');
+            const data = await api('/api/login', { method: 'POST', body: { username, password } });
+            if (!data) return;
+            if (data.code === 0) {
+                if (data.require_mfa) {
+                    showToast('需要MFA二次验证', 'info');
+                    setTimeout(() => window.location.href = '/mfa', 500);
+                } else {
+                    window.location.href = '/dashboard';
+                }
+            } else {
+                errEl.textContent = data.msg || '登录失败';
+                errEl.classList.remove('hidden');
+            }
+        });
+    </script>
+</body>
+</html>

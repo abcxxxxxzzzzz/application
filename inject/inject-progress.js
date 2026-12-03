@@ -34,6 +34,24 @@
         }, "*");
     }
 
+    function notifyParentUrl(url) {
+        // 当前页面没有被嵌套，不发送通知
+        if (window.parent === window) {
+            return;
+        }
+    
+        if (typeof url !== "string" || !url) {
+            return;
+        }
+    
+        window.parent.postMessage({
+            type: "iframe-url-change",
+            url: url
+        }, "*");
+    
+        console.log("[iframe] 已通知父页面跳转地址:", url);
+    }
+
     function networkActivity() {
         lastRequestTime = Date.now();
 

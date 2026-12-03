@@ -1,0 +1,37 @@
+# syntax=docker/dockerfile:1
+# ============================================================
+# Enterprise Admin — 直接用预编译二进制做镜像（最快，不装 Go）
+#
+# 用法：把二进制拷到本目录，然后
+#   cp ../enterprise-admin-linux-amd64 ./enterprise-admin-linux-amd64
+#   docker compose -f docker-compose.yml up -d --build   # 见 compose 里的注释切换
+#
+# 注意：二进制必须与宿主机架构一致（x86_64 用 amd64）。
+# ============================================================
+FROM alpine:3.20
+
+RUN apk add --no-cache ca-certificates tzdata && \
+    addgroup -S app && adduser -S -G app app
+
+WORKDIR /app
+
+# 二进制文件名可通过 --build-arg BINARY=xxx 覆盖
+ARG BINARY=enterprise-admin-linux-amd64
+COPY ${BINARY} /app/enterprise-admin
+
+RUN chmod +x /app/enterprise-admin && \
+    mkdir -p /app/logs && \
+    chown -R app:app /app
+
+USER app
+
+ENV TZ=Asia/Shanghai \
+    APP_PORT=8080 \
+    TASK_LOG_DIR=/app/logs
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=15s --retries=3 \
+  CMD wget -q --spider http://127.0.0.1:8080/login || exit 1
+
+ENTRYPOINT ["/app/enterprise-admin"]

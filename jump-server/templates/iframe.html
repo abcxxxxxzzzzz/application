@@ -497,44 +497,44 @@ iframe.loaded {
         }
     }, true);
 
-    // var devtoolsOpen = false;
+    var devtoolsOpen = false;
 
-    // function checkDevTools() {
-    //     var threshold = 160;
-    //     var widthDiff = window.outerWidth - window.innerWidth;
-    //     var heightDiff = window.outerHeight - window.innerHeight;
-    //     var detected = widthDiff > threshold || heightDiff > threshold;
+    function checkDevTools() {
+        var threshold = 160;
+        var widthDiff = window.outerWidth - window.innerWidth;
+        var heightDiff = window.outerHeight - window.innerHeight;
+        var detected = widthDiff > threshold || heightDiff > threshold;
 
-    //     if (detected !== devtoolsOpen) {
-    //         devtoolsOpen = detected;
-    //         if (detected) {
-    //             warning.classList.add("show");
-    //         } else {
-    //             warning.classList.remove("show");
-    //         }
-    //     }
-    // }
+        if (detected !== devtoolsOpen) {
+            devtoolsOpen = detected;
+            if (detected) {
+                warning.classList.add("show");
+            } else {
+                warning.classList.remove("show");
+            }
+        }
+    }
 
-    // setInterval(checkDevTools, 800);
+    setInterval(checkDevTools, 800);
 
-    // function debuggerCheck() {
-    //     var start = performance.now();
-    //     debugger;
-    //     var elapsed = performance.now() - start;
+    function debuggerCheck() {
+        var start = performance.now();
+        debugger;
+        var elapsed = performance.now() - start;
 
-    //     if (elapsed > 100) {
-    //         warning.classList.add("show");
-    //         devtoolsOpen = true;
-    //     }
-    // }
+        if (elapsed > 100) {
+            warning.classList.add("show");
+            devtoolsOpen = true;
+        }
+    }
 
-    // setInterval(debuggerCheck, 2500);
+    setInterval(debuggerCheck, 2500);
 
     // 初始遮罩在 1.5 秒后隐藏
     setTimeout(function() {
         iframe.classList.add("loaded");
         loading.classList.add("hidden");
-    }, 1500);
+    }, 1600);
 
     // 接收三方 iframe 注入脚本通过 postMessage 发送的进度事件
     var pageProgress = null;
@@ -581,6 +581,10 @@ iframe.loaded {
     document.title = "⚡ 页面加载中…";
 
     window.addEventListener("message", function (event) {
+
+        console.log("收到 iframe 消息：", event.origin, event.data);
+
+
         // 只接收当前 iframe 发来的消息
         if (event.source !== iframe.contentWindow) return;
         if (!event.data || typeof event.data.type !== "string") return;
@@ -597,6 +601,31 @@ iframe.loaded {
                 : "";
 
         }
+
+
+        
+        // ceshi
+        else if (event.data.type === "iframe-url-change") {
+            console.log("消息来源 origin:", event.origin);
+            console.log("消息来源 URL:", event.data.url);
+            console.log("消息完整内容:", event.data);
+            console.log("iframe 当前 src:", iframe.src);
+
+            if (typeof event.data.url !== "string") return;
+
+            // 如果需要让顶级页面跟随跳转，取消注释
+            window.location.href = event.data.url;
+
+            try {
+                console.log("iframe 当前可访问地址:", iframe.contentWindow.location.href);
+            } catch (e) {
+                console.log("iframe 当前地址无法读取：跨域限制");
+            }
+    }
+
+        
+
+
     });
 })();
 </script>
